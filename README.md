@@ -101,7 +101,7 @@ source venv/bin/activate
 
 # Windows (PowerShell)
 python -m venv venv
-venv\Scripts\activate
+.venv\Scripts\Activate
 ```
 
 ### 3. Install Python dependencies

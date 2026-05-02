@@ -1,0 +1,11 @@
+
+EVALUATION SUMMARY:
+- Test queries: 15
+- Books evaluated: 42151
+- Model: all-MiniLM-L6-v2 (384-dim embeddings)
+- Precision@5: 0.8000 ± 0.1461
+- Recall@5: 0.9393 ± 0.1225
+- NDCG@5: 0.8353 ± 0.1218
+- Precision@10: 0.9600 ± 0.0800
+- Recall@10: 1.0000 ± 0.0000
+- Latency: 145 ms average

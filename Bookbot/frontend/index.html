@@ -12,14 +12,18 @@
 </head>
 <body>
 
-  <!-- ░░ Ambient background ░░ -->
+  <div class="splash-screen" id="splash-screen">
+    <div class="splash-logo">
+      <img src="Gemini_Generated_Image_7wj77k7wj77k7wj7.png" alt="Logo" class="splash-logo-img" onerror="this.style.display='none'"/>
+    </div>
+  </div>
+
   <div class="bg-layer" aria-hidden="true">
     <div class="bg-glow glow-1"></div>
     <div class="bg-glow glow-2"></div>
     <div class="bg-grain"></div>
   </div>
 
-  <!-- ░░ Book detail overlay ░░ -->
   <div class="book-overlay" id="book-overlay" style="display:none;">
     <div class="overlay-backdrop" id="overlay-backdrop"></div>
     <div class="overlay-panel" id="overlay-panel">
@@ -54,7 +58,29 @@
     </div>
   </div>
 
-  <!-- ░░ Archive / Library panel ░░ -->
+  <div class="debate-overlay" id="debate-overlay" style="display:none;">
+    <div class="overlay-backdrop" id="debate-backdrop"></div>
+    <div class="debate-panel">
+      <div class="debate-header">
+        <div class="debate-header-title">
+          <span class="material-symbols-outlined">balance</span>
+          The Great Debate
+        </div>
+        <button class="overlay-close" id="debate-close">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="debate-content">
+        <div class="debate-books-visual">
+          <div class="debate-book" id="debate-book1-title"></div>
+          <div class="debate-vs">VS</div>
+          <div class="debate-book" id="debate-book2-title"></div>
+        </div>
+        <div class="debate-text-area" id="debate-text-area"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="archive-overlay" id="archive-overlay" style="display:none;">
     <div class="archive-backdrop" id="archive-backdrop"></div>
     <aside class="archive-panel">
@@ -69,7 +95,6 @@
         </button>
       </div>
 
-      <!-- Tabs -->
       <div class="archive-tabs">
         <button class="archive-tab active" data-tab="history">
           <span class="material-symbols-outlined">chat</span>
@@ -82,7 +107,6 @@
         </button>
       </div>
 
-      <!-- History tab -->
       <div class="archive-tab-content" id="tab-history">
         <div class="archive-search-wrap">
           <span class="material-symbols-outlined">search</span>
@@ -91,7 +115,6 @@
         <div class="archive-list" id="archive-list"></div>
       </div>
 
-      <!-- Saved tab -->
       <div class="archive-tab-content" id="tab-saved" style="display:none;">
         <div class="archive-search-wrap">
           <span class="material-symbols-outlined">search</span>
@@ -110,13 +133,11 @@
     </aside>
   </div>
 
-  <!-- ░░ App shell ░░ -->
   <div class="app">
 
-    <!-- Sidebar -->
     <aside class="sidebar">
       <div class="sidebar-logo">
-        <span class="logo-mark">✦</span>
+        <img src="Gemini_Generated_Image_7wj77k7wj77k7wj7.png" alt="Logo" class="logo-image" onerror="this.style.display='none'"/>
         <div>
           <div class="logo-text">The Librarian</div>
           <div class="logo-sub">Your Private Study</div>
@@ -142,12 +163,11 @@
       </div>
     </aside>
 
-    <!-- Main chat area -->
     <main class="chat-panel">
 
       <header class="topbar">
         <div class="topbar-title">
-          <span class="topbar-icon">✦</span> The Librarian
+          <img src="Gemini_Generated_Image_7wj77k7wj77k7wj7.png" alt="Logo" class="topbar-logo-image" onerror="this.style.display='none'"/> The Librarian
           <span class="topbar-badge">AI</span>
         </div>
         <div class="topbar-status">
@@ -164,6 +184,14 @@
         </div>
       </div>
 
+      <div class="compare-bar" id="compare-bar" style="display:none;">
+        <div class="compare-bar-text" id="compare-bar-text">Select 2 books to compare (0/2)</div>
+        <div class="compare-bar-actions">
+          <button class="compare-clear-btn" id="compare-clear-btn">Cancel</button>
+          <button class="compare-start-btn" id="compare-start-btn" disabled>Debate Books</button>
+        </div>
+      </div>
+
       <div class="input-bar">
         <div class="input-wrap">
           <textarea id="user-input" placeholder="Ask about a book, author, or genre…" rows="1" autocomplete="off" spellcheck="false"></textarea>
@@ -171,9 +199,19 @@
             <span class="material-symbols-outlined">send</span>
           </button>
         </div>
-        <div class="input-hint">Press <kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for new line</div>
+        
+        <div class="exclude-wrap" id="exclude-wrap" style="display:none;">
+          <span class="material-symbols-outlined">block</span>
+          <input type="text" id="exclude-input" placeholder="Exclude themes (e.g. romance, dragons, war)..." autocomplete="off" />
+        </div>
+        
+        <div class="input-actions-row" style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
+          <button class="toggle-exclude-btn" id="toggle-exclude-btn" style="background:none; border:none; color:var(--text-muted); font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px; font-family:var(--font-sans);">
+            <span class="material-symbols-outlined" style="font-size:14px;">tune</span> Anti-Search
+          </button>
+          <div class="input-hint" style="margin-top:0;">Press <kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for new line</div>
+        </div>
       </div>
-
     </main>
   </div>
 

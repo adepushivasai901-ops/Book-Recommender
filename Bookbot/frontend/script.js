@@ -1,4 +1,15 @@
 const API_URL = "http://127.0.0.1:5000/chat";
+let compareSelection = []; // Tracks selected books for debate
+
+// Handle splash screen
+window.addEventListener("load", () => {
+  const splash = document.getElementById("splash-screen");
+  if (splash) {
+    setTimeout(() => {
+      splash.remove();
+    }, 3000);
+  }
+});
 
 // ══════════════════════════════════════════════════════
 // STORAGE HELPERS
@@ -84,11 +95,15 @@ function hideSuggestions() {
 }
 
 // ══════════════════════════════════════════════════════
-// SEND / RECEIVE
+// SEND / RECEIVE (UPDATED FOR ANTI-SEARCH)
 // ══════════════════════════════════════════════════════
 async function sendMessage() {
   const input = document.getElementById("user-input");
+  const excludeInput = document.getElementById("exclude-input"); 
+  
   const message = input.value.trim();
+  const exclude = excludeInput ? excludeInput.value.trim() : ""; 
+  
   if (!message) return;
 
   hideSuggestions();
@@ -101,7 +116,7 @@ async function sendMessage() {
     const response = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message: message, exclude: exclude }), // SENDING BOTH TO BACKEND
     });
     const data = await response.json();
     removeTyping();
@@ -154,7 +169,7 @@ function appendMessage(text, type) {
 }
 
 // ══════════════════════════════════════════════════════
-// BOOK CARDS
+// BOOK CARDS & DEBATE LOGIC
 // ══════════════════════════════════════════════════════
 const bookStore = {};
 
@@ -171,10 +186,8 @@ async function appendBookCard(book) {
   chatBox.appendChild(wrapper);
   scrollBottom();
 
-  // Update save button state
   refreshCardSaveBtn(wrapper, book);
 
-  // Fetch cover
   const coverURL = await fetchCoverURL(book.title, book.author);
   book._coverURL = coverURL || null;
   if (coverURL) {
@@ -196,6 +209,7 @@ function buildCardHTML(book, cardId) {
   const year   = book.year  ? `<span class="meta-pill">${book.year}</span>` : "";
   const pages  = book.pages ? `<span class="meta-pill">${book.pages} pp</span>` : "";
   const saved  = isBookSaved(book.title, book.author);
+  const isCompared = compareSelection.includes(cardId);
 
   return `
     <div class="book-card" data-card-id="${cardId}">
@@ -212,6 +226,10 @@ function buildCardHTML(book, cardId) {
         <div class="book-footer">
           <div class="book-meta">${year}${pages}</div>
           <div style="display:flex;align-items:center;gap:6px;">
+            <button class="book-compare-btn ${isCompared ? "selected" : ""}" data-card-id="${cardId}" title="Select for comparison">
+              <span class="material-symbols-outlined">balance</span>
+              ${isCompared ? "Selected" : "Compare"}
+            </button>
             <button class="book-save-btn ${saved ? "saved" : ""}" data-card-id="${cardId}" title="${saved ? "Remove from library" : "Save to library"}">
               <span class="material-symbols-outlined">${saved ? "bookmark" : "bookmark_border"}</span>
               ${saved ? "Saved" : "Save"}
@@ -233,6 +251,121 @@ function refreshCardSaveBtn(wrapper, book) {
   btn.className = `book-save-btn ${saved ? "saved" : ""}`;
   btn.title = saved ? "Remove from library" : "Save to library";
   btn.innerHTML = `<span class="material-symbols-outlined">${saved ? "bookmark" : "bookmark_border"}</span> ${saved ? "Saved" : "Save"}`;
+}
+
+function toggleCompareSelection(cardId) {
+  const idx = compareSelection.indexOf(cardId);
+  if (idx >= 0) {
+    compareSelection.splice(idx, 1);
+  } else {
+    if (compareSelection.length >= 2) {
+      showToast("You can only compare 2 books at a time.");
+      return;
+    }
+    compareSelection.push(cardId);
+  }
+  
+  // Update button visual
+  const btn = document.querySelector(`.book-compare-btn[data-card-id="${cardId}"]`);
+  if (btn) {
+    const isSelected = compareSelection.includes(cardId);
+    btn.className = `book-compare-btn ${isSelected ? "selected" : ""}`;
+    btn.innerHTML = `<span class="material-symbols-outlined">balance</span> ${isSelected ? "Selected" : "Compare"}`;
+  }
+  
+  updateCompareBar();
+}
+
+function updateCompareBar() {
+  const bar = document.getElementById("compare-bar");
+  const text = document.getElementById("compare-bar-text");
+  const btn = document.getElementById("compare-start-btn");
+
+  if (compareSelection.length === 0) {
+    bar.style.display = "none";
+    return;
+  }
+
+  bar.style.display = "flex";
+  text.textContent = `Selected for debate (${compareSelection.length}/2)`;
+  btn.disabled = compareSelection.length !== 2;
+}
+
+function clearCompareSelection() {
+  compareSelection.forEach(cardId => {
+    const btn = document.querySelector(`.book-compare-btn[data-card-id="${cardId}"]`);
+    if (btn) {
+      btn.className = "book-compare-btn";
+      btn.innerHTML = `<span class="material-symbols-outlined">balance</span> Compare`;
+    }
+  });
+  compareSelection = [];
+  updateCompareBar();
+}
+
+async function startDebate() {
+  if (compareSelection.length !== 2) return;
+  const b1 = bookStore[compareSelection[0]];
+  const b2 = bookStore[compareSelection[1]];
+
+  document.getElementById("debate-book1-title").textContent = b1.title;
+  document.getElementById("debate-book2-title").textContent = b2.title;
+  const textArea = document.getElementById("debate-text-area");
+  
+  // Show overlay and clear selections
+  document.getElementById("debate-overlay").style.display = "flex";
+  document.body.style.overflow = "hidden";
+  textArea.innerHTML = `<div class="explain-skeleton" style="margin-top:10px;"><span></span><span></span><span></span><span></span></div>`;
+  clearCompareSelection();
+
+  try {
+    const response = await fetch("/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ book1: b1, book2: b2 })
+    });
+    
+    if (!response.ok) throw new Error("Server error");
+
+    textArea.innerHTML = `<div class="explain-text"></div>`;
+    const textEl = textArea.querySelector(".explain-text");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const chunk = line.slice(6);
+        if (!chunk) continue;
+        if (chunk.startsWith("ERROR:")) {
+          textArea.innerHTML = `<div class="explain-error">⚠️ ${chunk}</div>`;
+          return;
+        }
+        textEl.textContent += chunk.replace(/\{\{NL\}\}/g, "\n");
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    textArea.innerHTML = `<div class="explain-error">⚠️ Couldn't load debate. Please try again.</div>`;
+  }
+}
+
+function closeDebateOverlay() {
+  const overlay = document.getElementById("debate-overlay");
+  overlay.style.opacity = "0";
+  overlay.style.transition = "opacity .2s ease";
+  setTimeout(() => {
+    overlay.style.display = "none";
+    overlay.style.opacity = "";
+    overlay.style.transition = "";
+    document.body.style.overflow = "";
+  }, 200);
 }
 
 async function fetchCoverURL(title, author) {
@@ -270,13 +403,11 @@ function openBookOverlay(cardId) {
 
   const overlay = document.getElementById("book-overlay");
 
-  // Cover
   const coverEl = document.getElementById("overlay-cover");
   coverEl.innerHTML = book._coverURL
     ? `<img src="${book._coverURL}" alt="${esc(book.title)}" style="width:100%;height:100%;object-fit:cover;display:block;">`
     : fallbackCoverHTML(book.title);
 
-  // Meta
   document.getElementById("overlay-meta").innerHTML = [
     book.year   && `<div class="overlay-meta-row"><div class="overlay-meta-label">Published</div><div class="overlay-meta-value">${book.year}</div></div>`,
     book.pages  && `<div class="overlay-meta-row"><div class="overlay-meta-label">Pages</div><div class="overlay-meta-value">${book.pages}</div></div>`,
@@ -289,22 +420,17 @@ function openBookOverlay(cardId) {
   document.getElementById("overlay-stars").innerHTML    = renderStars(book.rating);
   document.getElementById("overlay-desc").textContent   = book.description || "";
 
-  // Save button
   const saveBtn = document.getElementById("overlay-save-btn");
   refreshOverlaySaveBtn(saveBtn, book);
   saveBtn.onclick = () => {
     const nowSaved = toggleSave(book);
     refreshOverlaySaveBtn(saveBtn, book);
-    // Also refresh card in chat
     const wrapper = document.querySelector(`[data-card-id="${cardId}"]`)?.closest(".book-card-wrapper");
     if (wrapper) refreshCardSaveBtn(wrapper, book);
-    // Refresh saved tab if open
     if (document.getElementById("archive-overlay").style.display !== "none") renderSavedList();
-    // Toast
     showToast(nowSaved ? "Saved to your library ✦" : "Removed from library");
   };
 
-  // Explain button
   const explainPanel = document.getElementById("overlay-explain-panel");
   const explainBtn   = document.getElementById("overlay-explain-btn");
   explainPanel.style.display = "none";
@@ -620,6 +746,12 @@ document.addEventListener("DOMContentLoaded", () => {
   input.addEventListener("input", () => autoResize(input));
   document.getElementById("send-btn").addEventListener("click", sendMessage);
 
+  // Compare Bar
+  document.getElementById("compare-clear-btn").addEventListener("click", clearCompareSelection);
+  document.getElementById("compare-start-btn").addEventListener("click", startDebate);
+  document.getElementById("debate-close").addEventListener("click", closeDebateOverlay);
+  document.getElementById("debate-backdrop").addEventListener("click", closeDebateOverlay);
+
   // Sidebar nav
   document.getElementById("nav-discover").addEventListener("click", () => {
     document.getElementById("nav-discover").classList.add("active");
@@ -661,6 +793,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Chat box click delegation
   document.getElementById("chat-box").addEventListener("click", e => {
+    // Compare button
+    const compareBtn = e.target.closest(".book-compare-btn");
+    if (compareBtn) {
+      e.stopPropagation();
+      toggleCompareSelection(compareBtn.dataset.cardId);
+      return;
+    }
+
     // Save button on card
     const saveBtn = e.target.closest(".book-save-btn");
     if (saveBtn) {
@@ -675,6 +815,7 @@ document.addEventListener("DOMContentLoaded", () => {
       showToast(nowSaved ? "Saved to your library ✦" : "Removed from library");
       return;
     }
+    
     // Expand card → overlay
     const card = e.target.closest(".book-card");
     if (card) openBookOverlay(card.dataset.cardId);
@@ -683,10 +824,31 @@ document.addEventListener("DOMContentLoaded", () => {
   // Book overlay close
   document.getElementById("overlay-close").addEventListener("click", closeBookOverlay);
   document.getElementById("overlay-backdrop").addEventListener("click", closeBookOverlay);
+  
+  // Escape Key
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") {
       if (document.getElementById("book-overlay").style.display !== "none") closeBookOverlay();
+      else if (document.getElementById("debate-overlay").style.display !== "none") closeDebateOverlay();
       else closeArchive();
     }
   });
+
+  // ══════════════════════════════════════════════════════
+  // ANTI-SEARCH TOGGLE (NEW)
+  // ══════════════════════════════════════════════════════
+  const toggleExcludeBtn = document.getElementById("toggle-exclude-btn");
+  const excludeWrap = document.getElementById("exclude-wrap");
+  if (toggleExcludeBtn && excludeWrap) {
+    toggleExcludeBtn.addEventListener("click", () => {
+      if (excludeWrap.style.display === "none") {
+        excludeWrap.style.display = "flex";
+        toggleExcludeBtn.style.color = "var(--amber)";
+      } else {
+        excludeWrap.style.display = "none";
+        toggleExcludeBtn.style.color = "var(--text-muted)";
+        document.getElementById("exclude-input").value = ""; // Clear it if hidden
+      }
+    });
+  }
 });
